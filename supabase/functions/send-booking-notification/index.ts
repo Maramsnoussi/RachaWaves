@@ -3,10 +3,18 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const ADMIN_EMAIL = "maramsnoussi4@gmail.com";
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
 serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
   const booking = await req.json();
 
-  // Email à l'admin
   await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -30,7 +38,6 @@ serve(async (req) => {
     }),
   });
 
-  // Email au client (si email fourni)
   if (booking.email) {
     await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -55,6 +62,6 @@ serve(async (req) => {
   }
 
   return new Response(JSON.stringify({ success: true }), {
-    headers: { "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });

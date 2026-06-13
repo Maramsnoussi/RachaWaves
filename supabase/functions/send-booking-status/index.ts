@@ -2,12 +2,21 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
 serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
   const { booking, status } = await req.json();
 
   if (!booking.email) {
     return new Response(JSON.stringify({ success: false, reason: "no email" }), {
-      headers: { "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 
@@ -22,9 +31,7 @@ serve(async (req) => {
     body: JSON.stringify({
       from: "Rachalya <onboarding@resend.dev>",
       to: booking.email,
-      subject: confirmed
-        ? "✅ Réservation confirmée — Rachalya"
-        : "❌ Réservation annulée — Rachalya",
+      subject: confirmed ? "✅ Réservation confirmée — Rachalya" : "❌ Réservation annulée — Rachalya",
       html: confirmed
         ? `
           <h2>Bonjour ${booking.name} !</h2>
@@ -42,6 +49,6 @@ serve(async (req) => {
   });
 
   return new Response(JSON.stringify({ success: true }), {
-    headers: { "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });
