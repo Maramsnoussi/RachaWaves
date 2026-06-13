@@ -209,33 +209,33 @@ function SitePage({ data, onAdminNav, showToast, updateData }) {
 
   const submitBooking = async (booking) => {
     try {
-      // 1. Envoyer à Supabase
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('bookings')
-        .insert([
-          { 
-            name: booking.name,
-            phone: booking.phone,
-            email: booking.email || null,
-            date: booking.date,
-            service: booking.service,
-            boat: booking.boat || null,
-            persons: booking.persons,
-            message: booking.message || null,
-            status: 'new'
-          }
-        ]);
-      
+        .insert([{
+          name: booking.name,
+          phone: booking.phone,
+          email: booking.email || null,
+          date: booking.date,
+          service: booking.service,
+          boat: booking.boat || null,
+          persons: booking.persons,
+          message: booking.message || null,
+          status: 'new'
+        }]);
+  
       if (error) throw error;
-      
-      // 2. Sauvegarde locale aussi (pour l'admin panel existant)
+  
+      await supabase.functions.invoke('send-booking-notification', {
+        body: booking
+      });
+  
       const nb = { ...booking, id: Date.now(), status: "new", created_at: new Date().toISOString() };
       updateData(prev => ({ ...prev, bookings: [...prev.bookings, nb] }));
       setBookingDone(true);
       showToast("Demande envoyée avec succès !", "success");
-      
+  
     } catch (error) {
-      console.error('Erreur Supabase:', error);
+      console.error('Erreur:', error);
       showToast("Erreur lors de l'envoi, veuillez réessayer", "error");
     }
   };
@@ -616,8 +616,16 @@ function AdminBookings({ data, updateData, showToast }) {
   const filtered = filter === "all" ? bookings : bookings.filter(b => b.status === filter);
   const sorted = [...filtered].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-  const updateStatus = (id, status) => {
+  const updateStatus = async (id, status) => {
     updateData(prev => ({ ...prev, bookings: prev.bookings.map(b => b.id === id ? { ...b, status } : b) }));
+    
+    const booking = data.bookings.find(b => b.id === id);
+    if (booking) {
+      await supabase.functions.invoke('send-booking-status', {
+        body: { booking, status }
+      });
+    }
+  
     showToast(status === "confirmed" ? "✅ Réservation confirmée !" : "Réservation annulée.", status === "confirmed" ? "success" : "info");
   };
 
